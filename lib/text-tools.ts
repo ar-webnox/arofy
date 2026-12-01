@@ -8,10 +8,10 @@ const graphemes = (t: string) => (typeof Intl !== "undefined" && typeof Intl.Seg
 const cap = (w: string) => { const c = [...w]; c[0] = c[0].toUpperCase(); return c.join(""); };
 const SMALL = new Set("a an the and but or for nor on at to by of in up as".split(" "));
 const titleLine = (l: string) => { const re = /\p{L}[\p{L}\p{N}'’]*/gu, n = (l.match(re) || []).length; let i = 0; return l.toLowerCase().replace(re, (w) => { const k = i++; return k === 0 || k === n - 1 || !SMALL.has(w) ? cap(w) : w; }); };
-const words = (t: string) => t.match(/\S+/g)?.length ?? 0;
-const sentences = (t: string) => (t.match(/[^.!?…\n]*[^\s.!?…][^.!?…\n]*[.!?…]*/g) || []).length;
-const paragraphs = (t: string) => t.split(/\n\s*\n/).filter((s) => s.trim()).length;
-const fmtTime = (sec: number) => (sec < 60 ? `${sec} sec` : `${Math.floor(sec / 60)} min${sec % 60 ? ` ${sec % 60} sec` : ""}`);
+export const words = (t: string) => t.match(/\S+/g)?.length ?? 0;
+export const sentences = (t: string) => (t.match(/[^.!?…\n]*[^\s.!?…][^.!?…\n]*[.!?…]*/g) || []).length;
+export const paragraphs = (t: string) => t.split(/\n\s*\n/).filter((s) => s.trim()).length;
+export const fmtTime = (sec: number) => (sec < 60 ? `${sec} sec` : `${Math.floor(sec / 60)} min${sec % 60 ? ` ${sec % 60} sec` : ""}`);
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const n = (x: number) => x.toLocaleString("en-US");
 const T = (id: string, name: string, group: string, desc: string, kw: string, run: Tool["run"], opts?: Opt[]): Tool => ({ id, name, group, desc, kw, run, opts });

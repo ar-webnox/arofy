@@ -38,7 +38,7 @@ function ToolsMenu() {
     <div ref={root} className="relative" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false); }}>
       <button ref={btn} onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="tools-menu" className={`${linkCls} inline-flex items-center gap-1`}>Tools<ChevronDown size={14} className={`transition ${open ? "rotate-180" : ""}`} /></button>
       {open && (
-        <div id="tools-menu" className="absolute left-0 top-full z-50 mt-2 w-72 rounded-xl border border-line bg-surface p-2 shadow-lg">
+        <div id="tools-menu" className="absolute left-0 top-full z-50 mt-2 max-h-[70vh] w-72 overflow-y-auto rounded-xl border border-line bg-surface p-2 shadow-lg">
           {TOOL_LINKS.map((t) => <a key={t.href} href={t.href} className="block rounded-lg px-3 py-2 hover:bg-sunk"><span className="block text-sm font-medium">{t.title}</span><span className="block text-xs text-muted">{t.desc}</span></a>)}
         </div>
       )}

@@ -2,21 +2,22 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PLATFORMS, VARIATION_STYLES, fillTemplate } from "@/lib/social";
 import { TEXT_STYLES, applyStyle, styleById } from "@/lib/style-utils";
+import { useCustomStyles } from "@/lib/store";
 import { useSaved } from "@/lib/use-saved";
 import { CopyBtn, Field, StarBtn, area, btn, card, inp } from "./ui";
 
 const SYMBOLS = "✦ ✧ ★ ☆ ♡ ❤ ✿ ❀ ☾ ⚡ ✨ 🔥 → ➤ • ◆ ▪ ♪ ✔ ☕ 📍 📩 🎮 🔔".split(" ");
-const GROUPS = [...new Set(PLATFORMS.map((p) => p.group))];
 
-export function SocialApp() {
-  const [pid, setPid] = useState(PLATFORMS[0].id), [tid, setTid] = useState(PLATFORMS[0].tpls[0].id), [name, setName] = useState(""), [topic, setTopic] = useState("");
+export function SocialApp({ only }: { only?: string[] }) {
+  const PL = only ? PLATFORMS.filter((p) => only.includes(p.id)) : PLATFORMS, GROUPS = [...new Set(PL.map((p) => p.group))], cstyles = useCustomStyles();
+  const [pid, setPid] = useState(PL[0].id), [tid, setTid] = useState(PL[0].tpls[0].id), [name, setName] = useState(""), [topic, setTopic] = useState("");
   const [custom, setCustom] = useState<string | null>(null), [style, setStyle] = useState("none");
   const ta = useRef<HTMLTextAreaElement>(null), saved = useSaved<{ id: string; text: string; platform: string }>("arofy-social-saved");
-  const plat = PLATFORMS.find((p) => p.id === pid) ?? PLATFORMS[0], tpl = plat.tpls.find((t) => t.id === tid) ?? plat.tpls[0];
+  const plat = PL.find((p) => p.id === pid) ?? PL[0], tpl = plat.tpls.find((t) => t.id === tid) ?? plat.tpls[0];
   const text = custom ?? fillTemplate(tpl.body, name, topic);
-  useEffect(() => { const f = () => { const p = PLATFORMS.find((x) => x.id === location.hash.slice(1)); if (p) { setPid(p.id); setTid(p.tpls[0].id); setCustom(null); } }; f(); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
-  const choosePlat = (id: string) => { const p = PLATFORMS.find((x) => x.id === id)!; setPid(id); setTid(p.tpls[0].id); setCustom(null); history.replaceState(null, "", `#${id}`); };
-  const out = useMemo(() => applyStyle(styleById(style), text), [style, text]);
+  useEffect(() => { const f = () => { const p = PL.find((x) => x.id === location.hash.slice(1)); if (p) { setPid(p.id); setTid(p.tpls[0].id); setCustom(null); } }; f(); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  const choosePlat = (id: string) => { const p = PL.find((x) => x.id === id)!; setPid(id); setTid(p.tpls[0].id); setCustom(null); history.replaceState(null, "", `#${id}`); };
+  const out = useMemo(() => applyStyle(styleById(style), text), [style, text, cstyles.styles]);
   const len = [...out].length, over = len - plat.limit, pct = Math.min(100, (len / plat.limit) * 100), u16 = out.length;
   const variations = useMemo(() => VARIATION_STYLES.map((id) => { const s = styleById(id)!, v = applyStyle(s, text); return { id, name: s.name, text: v, len: [...v].length }; }), [text]);
   const insert = (s: string) => { const el = ta.current, a = el?.selectionStart ?? text.length, b = el?.selectionEnd ?? text.length; setCustom(text.slice(0, a) + s + text.slice(b)); requestAnimationFrame(() => { el?.focus({ preventScroll: true }); el?.setSelectionRange(a + s.length, a + s.length); }); };
@@ -25,7 +26,7 @@ export function SocialApp() {
     <div className="space-y-8">
       <div className="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
         <div className="space-y-3 rounded-xl border border-line bg-surface p-4 lg:self-start">
-          <Field label="Platform & type"><select value={pid} onChange={(e) => choosePlat(e.target.value)} className={inp}>{GROUPS.map((g) => <optgroup key={g} label={g}>{PLATFORMS.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}</select></Field>
+          <Field label="Platform & type"><select value={pid} onChange={(e) => choosePlat(e.target.value)} className={inp}>{GROUPS.map((g) => <optgroup key={g} label={g}>{PL.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</optgroup>)}</select></Field>
           <Field label="Your name or handle"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Alex Kim" maxLength={40} className={inp} /></Field>
           <Field label="Topic or niche"><input value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="street photography" maxLength={40} className={inp} /></Field>
           <div><p className="mb-1 text-sm font-medium">Templates</p><ul className="space-y-1">{plat.tpls.map((t) => <li key={t.id}><button onClick={() => { setTid(t.id); setCustom(null); }} aria-pressed={t.id === tpl.id && custom === null} className={`min-h-10 w-full rounded-lg border px-3 text-left text-sm ${t.id === tpl.id && custom === null ? "border-accent bg-sunk" : "border-line hover:bg-sunk"}`}>{t.name}</button></li>)}</ul>
@@ -40,10 +41,10 @@ export function SocialApp() {
           </div>
           <div><p className="mb-1 text-sm font-medium">Insert a symbol</p><div className="flex flex-wrap gap-1.5">{SYMBOLS.map((s) => <button key={s} onClick={() => insert(s)} aria-label={`Insert ${s}`} className="min-h-10 min-w-10 rounded-lg border border-line bg-surface text-lg hover:bg-sunk">{s}</button>)}</div></div>
           <div className={card}>
-            <div className="mb-2 flex flex-wrap items-center gap-2"><Field label="Unicode style"><select value={style} onChange={(e) => setStyle(e.target.value)} className={`${inp} sm:w-56`}><option value="none">None (plain)</option>{TEXT_STYLES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field></div>
+            <div className="mb-2 flex flex-wrap items-center gap-2"><Field label="Unicode style"><select value={style} onChange={(e) => setStyle(e.target.value)} className={`${inp} sm:w-56`}><option value="none">None (plain)</option>{[...TEXT_STYLES, ...cstyles.styles].map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field></div>
             <p className="mb-1 text-xs font-medium uppercase tracking-wider text-muted">Final text</p>
             <p className="whitespace-pre-wrap break-words text-lg">{out || <span className="text-muted">Nothing to show yet.</span>}</p>
-            <div className="mt-3 flex flex-wrap gap-2"><CopyBtn primary value={out} /><StarBtn on={saved.has(`${pid}:final:${out}`.slice(0, 300))} onClick={() => save(out, "final")} label="final text" /></div>
+            <div className="mt-3 flex flex-wrap gap-2"><CopyBtn primary value={out} meta={styleById(style) ? { sid: style, name: styleById(style)!.name, cat: styleById(style)!.cat, input: text } : undefined} /><StarBtn on={saved.has(`${pid}:final:${out}`.slice(0, 300))} onClick={() => save(out, "final")} label="final text" /></div>
           </div>
         </div>
       </div>

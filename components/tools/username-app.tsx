@@ -4,21 +4,22 @@ import { RefreshCw } from "lucide-react";
 import { THEMES, genUsernames, type UName, type UOpts } from "@/lib/username";
 import { TEXT_STYLES } from "@/lib/style-utils";
 import { useSaved } from "@/lib/use-saved";
+import { useCustomStyles } from "@/lib/store";
 import { CopyBtn, Field, StarBtn, Toggle, btn, btnP, card, inp } from "./ui";
 
 export function UsernameApp() {
   const [keyword, setKeyword] = useState(""), [theme, setTheme] = useState("cool"), [numbers, setNumbers] = useState(true), [symbols, setSymbols] = useState(false);
   const [style, setStyle] = useState("none"), [sep, setSep] = useState<UOpts["sep"]>("mixed"), [max, setMax] = useState(0), [count, setCount] = useState(12), [nonce, setNonce] = useState(0);
-  const [names, setNames] = useState<UName[]>([]);
+  const [names, setNames] = useState<UName[]>([]), custom = useCustomStyles();
   const kw = useDeferredValue(keyword), saved = useSaved<{ id: string; text: string }>("arofy-usernames");
-  useEffect(() => { setNames(genUsernames({ keyword: kw, theme, numbers, symbols, style, sep, max, count })); }, [kw, theme, numbers, symbols, style, sep, max, count, nonce]);
+  useEffect(() => { setNames(genUsernames({ keyword: kw, theme, numbers, symbols, style, sep, max, count })); }, [kw, theme, numbers, symbols, style, sep, max, count, nonce, custom.list]);
   return (
     <div className="grid gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
       <div className="space-y-3 rounded-xl border border-line bg-surface p-4 lg:self-start">
         <Field label="Keyword or name (optional)"><input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder="e.g. Luna Fox" maxLength={40} className={inp} /></Field>
         <Field label="Theme"><select value={theme} onChange={(e) => setTheme(e.target.value)} className={inp}>{Object.entries(THEMES).map(([k, t]) => <option key={k} value={k}>{t.label}</option>)}</select></Field>
         <Field label="Separator"><select value={sep} onChange={(e) => setSep(e.target.value as UOpts["sep"])} className={inp}><option value="mixed">Mixed</option><option value="none">None</option><option value="_">Underscore (_)</option><option value=".">Dot (.)</option></select></Field>
-        <Field label="Unicode style"><select value={style} onChange={(e) => setStyle(e.target.value)} className={inp}><option value="none">None (plain letters)</option>{TEXT_STYLES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
+        <Field label="Unicode style"><select value={style} onChange={(e) => setStyle(e.target.value)} className={inp}><option value="none">None (plain letters)</option>{[...TEXT_STYLES, ...custom.styles].map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
         <Field label="Maximum length"><select value={max} onChange={(e) => setMax(+e.target.value)} className={inp}><option value={0}>No limit</option><option value={15}>15 (e.g. Xbox style limits)</option><option value={20}>20</option><option value={30}>30</option><option value={32}>32 (Discord / Steam)</option></select></Field>
         <Field label="How many"><select value={count} onChange={(e) => setCount(+e.target.value)} className={inp}>{[6, 12, 24, 48].map((n) => <option key={n} value={n}>{n} names</option>)}</select></Field>
         <Toggle label="Add numbers" v={numbers} on={setNumbers} /><Toggle label="Add decorative symbols" v={symbols} on={setSymbols} />

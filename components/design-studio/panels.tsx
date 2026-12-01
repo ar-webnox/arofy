@@ -1,8 +1,10 @@
 "use client";
-import { useEffect, type RefObject } from "react";
-import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Copy, Download, Italic, Plus, Trash2, Upload } from "lucide-react";
+import { useEffect, useState, type RefObject } from "react";
+import { AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, Copy, Download, Italic, Plus, Star, Trash2, Upload } from "lucide-react";
 import { FONTS, SIZES, outSize, renderDoc, resizeDoc, type Bg, type Doc, type Layer } from "@/lib/design";
 import { PRESETS } from "@/lib/design-presets";
+import type { Project } from "@/lib/projects";
+import { ConfirmBtn, FileBtn } from "@/components/tools/ui";
 import { Col, Sec, Seg, Sl, Tog, ibtn, inp } from "./ui";
 
 type Sub = "fill" | "shadow" | "glow" | "extrude" | "stroke" | "hl";
@@ -10,6 +12,7 @@ export type Api = {
   doc: Doc; L?: Layer; sel: string | null; setSel: (id: string) => void; taRef: RefObject<HTMLTextAreaElement | null>;
   update: (fn: (d: Doc) => Doc, key?: string) => void; edit: (p: Partial<Layer>, key?: string) => void; sub: (k: Sub, p: object, key?: string) => void;
   add: () => void; dup: () => void; del: () => void; move: (dir: 1 | -1) => void; hasImg: boolean; upload: (f: File | undefined) => void; clearImg: () => void;
+  copySvg: () => void; projects: { list: Project[]; current: string | null; save: (name: string) => void; load: (id: string) => void; remove: (id: string) => void; exportOne: (id: string) => void; importText: (t: string) => void };
   exp: { fmt: "png" | "svg"; scale: number; transparent: boolean; busy: boolean; status: string; set: (p: object) => void; run: () => void };
 };
 const SHADOWS: [string, object][] = [["Soft", { x: 0, y: 8, blur: 24, color: "#00000066" }], ["Hard", { x: 8, y: 8, blur: 0, color: "#000000" }], ["Lifted", { x: 0, y: 22, blur: 32, color: "#00000055" }], ["Long", { x: 28, y: 28, blur: 0, color: "#00000033" }]];
@@ -124,11 +127,13 @@ export function Panels({ a }: { a: Api }) {
           <label className="flex-1 text-sm">Height<input type="number" min={64} max={4096} value={doc.h} onChange={(e) => a.update((d) => resizeDoc(d, d.w, +e.target.value))} className={inp} /></label>
         </div>
       </Sec>
+      <ProjectsSec a={a} />
       <Sec title="Export" open>
         <Seg label="Format" v={a.exp.fmt} opts={[["png", "PNG"], ["svg", "SVG"]]} on={(fmt) => a.exp.set({ fmt })} />
         {a.exp.fmt === "png" && <label className="block text-sm">Resolution<select value={a.exp.scale} onChange={(e) => a.exp.set({ scale: +e.target.value })} className={inp}>{[1, 2, 3, 4].map((k) => { const o = outSize(doc, k); return <option key={k} value={k}>{k}× · {o.w}×{o.h}px</option>; })}</select></label>}
         <Tog label="Transparent background" v={a.exp.transparent || bg.type === "transparent"} on={(b) => a.exp.set({ transparent: b })} />
         <button onClick={a.exp.run} disabled={a.exp.busy} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg hover:opacity-90 disabled:opacity-60"><Download size={16} />{a.exp.busy ? "Exporting…" : `Download ${a.exp.fmt.toUpperCase()}`}</button>
+        <button type="button" onClick={a.copySvg} className="min-h-10 w-full rounded-lg border border-line px-3 text-sm hover:bg-sunk">Copy SVG markup</button>
         {a.exp.fmt === "svg" && <p className="text-xs text-muted">SVG keeps live, editable text. Fonts are referenced by name and are not embedded, so use PNG when exact fonts matter.</p>}
         <p role="status" className="min-h-4 text-xs text-muted">{a.exp.status}</p>
       </Sec>
@@ -140,10 +145,21 @@ export function Panels({ a }: { a: Api }) {
     </div>
   );
 }
+function ProjectsSec({ a }: { a: Api }) {
+  const [name, setName] = useState(""), list = [...a.projects.list].sort((x, y) => y.updated - x.updated);
+  return (
+    <Sec title="Projects &amp; recent designs">
+      <div className="flex gap-2"><input aria-label="Project name" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder={a.projects.current ? "Rename and update project" : "Project name"} className={inp} /><button type="button" onClick={() => { a.projects.save(name); setName(""); }} className="min-h-10 shrink-0 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg hover:opacity-90">{a.projects.current ? "Update" : "Save"}</button></div>
+      <p className="text-xs text-muted">Edits are also autosaved as “Autosaved draft”. Stored in this browser only; background images are not included in projects.</p>
+      {list.length ? <ul className="space-y-1">{list.slice(0, 12).map((p) => <li key={p.id} className="flex items-center gap-1 rounded-lg border border-line px-2 py-1"><button type="button" onClick={() => a.projects.load(p.id)} title={`Open ${p.name}`} className="min-h-9 min-w-0 flex-1 truncate text-left text-sm">{p.name}{p.auto ? " (autosave)" : ""}</button><button type="button" onClick={() => a.projects.exportOne(p.id)} aria-label={`Export ${p.name} as JSON`} className={ibtn}><Download size={14} /></button><ConfirmBtn label="Delete" confirmLabel="Sure?" onConfirm={() => a.projects.remove(p.id)} /></li>)}</ul> : <p className="text-sm text-muted">No projects yet. Make an edit and it is autosaved here.</p>}
+      <FileBtn label="Import project JSON" accept=".json,application/json" max={3_000_000} onText={(t) => a.projects.importText(t)} />
+    </Sec>
+  );
+}
 function Thumb({ id }: { id: string }) {
   return <canvas data-preset={id} className="block h-auto max-h-full w-full object-contain" />;
 }
-export function PresetGallery({ onApply, tick }: { onApply: (id: string) => void; tick: number }) {
+export function PresetGallery({ onApply, tick, favs, onFav }: { onApply: (id: string) => void; tick: number; favs: string[]; onFav: (id: string) => void }) {
   useEffect(() => {
     document.querySelectorAll<HTMLCanvasElement>("canvas[data-preset]").forEach((c) => {
       const p = PRESETS.find((x) => x.id === c.dataset.preset)!, d = p.doc(), s = (260 * Math.min(window.devicePixelRatio || 1, 2)) / Math.max(d.w, d.h);
@@ -153,10 +169,10 @@ export function PresetGallery({ onApply, tick }: { onApply: (id: string) => void
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
       {PRESETS.map((p) => (
-        <li key={p.id}><button onClick={() => onApply(p.id)} className="group w-full overflow-hidden rounded-xl border border-line bg-surface text-left transition hover:border-accent/60 hover:shadow-sm">
+        <li key={p.id} className="relative"><button onClick={() => onApply(p.id)} className="group w-full overflow-hidden rounded-xl border border-line bg-surface text-left transition hover:border-accent/60 hover:shadow-sm">
           <div className="flex aspect-square items-center justify-center bg-sunk"><Thumb id={p.id} /></div>
           <span className="block px-3 py-2 text-sm font-medium">{p.name}</span>
-        </button></li>
+        </button><button type="button" onClick={() => onFav(p.id)} aria-pressed={favs.includes(p.id)} aria-label={`${favs.includes(p.id) ? "Remove" : "Add"} ${p.name} ${favs.includes(p.id) ? "from" : "to"} favorites`} className="absolute right-2 top-2 grid size-9 place-items-center rounded-lg border border-line bg-surface/90 hover:bg-sunk"><Star size={16} className={favs.includes(p.id) ? "fill-accent text-accent" : "text-muted"} /></button></li>
       ))}
     </ul>
   );

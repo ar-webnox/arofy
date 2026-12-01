@@ -1,4 +1,5 @@
 import { FAQ, SITE } from "@/lib/site";
+import { SEO_LINKS, TOOL_LINKS } from "@/lib/nav";
 
 const STEPS = [["Type your text", "Enter a word, a bio or a whole caption in the workspace."], ["Pick a style", "Browse fifteen categories and watch every style update live."], ["Copy and paste", "One click copies real Unicode text that works in most apps."]];
 
@@ -51,13 +52,16 @@ export function Faq() {
 }
 
 export function Footer() {
+  const col = "mt-3 space-y-1 text-sm text-muted [&_a]:inline-block [&_a]:py-1 [&_a:hover]:text-fg";
   return (
     <footer className="border-t border-line">
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-10 text-sm text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <div><p className="font-display text-lg font-semibold text-fg">{SITE.name}</p><p>{SITE.tagline}</p></div>
-        <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-2"><a href="/#styles" className="hover:text-fg">Text Styles</a><a href="/text-tools" className="hover:text-fg">Text Tools</a><a href="/social-creator" className="hover:text-fg">Social Creator</a><a href="/username-generator" className="hover:text-fg">Usernames</a><a href="/batch-styler" className="hover:text-fg">Batch Styler</a><a href="/design-studio" className="hover:text-fg">Design Studio</a><a href="/#about" className="hover:text-fg">About</a><a href="#top" className="hover:text-fg">Back to top</a></nav>
-        <p>© {new Date().getFullYear()} {SITE.name}</p>
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div><p className="font-display text-xl font-semibold">{SITE.name}</p><p className="mt-2 max-w-xs text-sm text-muted">{SITE.tagline}</p></div>
+        <nav aria-label="Tools"><p className="text-sm font-semibold">Tools</p><ul className={col}>{TOOL_LINKS.map((t) => <li key={t.href}><a href={t.href}>{t.title}</a></li>)}</ul></nav>
+        <nav aria-label="Text generators"><p className="text-sm font-semibold">Text generators</p><ul className={col}>{SEO_LINKS.slice(0, 5).map((t) => <li key={t.href}><a href={t.href}>{t.title}</a></li>)}</ul></nav>
+        <nav aria-label="More generators"><p className="text-sm font-semibold">Symbols &amp; converters</p><ul className={col}>{SEO_LINKS.slice(5).map((t) => <li key={t.href}><a href={t.href}>{t.title}</a></li>)}<li><a href="/#about">About AROFY</a></li><li><a href="#top">Back to top</a></li></ul></nav>
       </div>
+      <p className="border-t border-line px-4 py-5 text-center text-sm text-muted">© {new Date().getFullYear()} {SITE.name}. Your text stays in your browser.</p>
     </footer>
   );
 }

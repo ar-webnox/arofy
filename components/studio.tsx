@@ -1,4 +1,5 @@
 "use client";
+import { recordActivity } from "@/lib/store";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Check, Copy, Eraser, ArrowDown } from "lucide-react";
 import { CATEGORIES, POPULAR, PRESETS, STYLES, type Style } from "@/lib/transforms";
@@ -17,6 +18,7 @@ export function StudioProvider({ children }: { children: React.ReactNode }) {
       const a = document.createElement("textarea"); a.value = v; document.body.append(a); a.select(); document.execCommand("copy"); a.remove();
     }
     setCopied(id); setTimeout(() => setCopied((c) => (c === id ? "" : c)), 1600);
+    const st = STYLES.find((x) => x.id === id); if (st) recordActivity({ sid: st.id, name: st.name, cat: st.cat, input: text, out: v });
   };
   useEffect(() => {
     const go = () => {

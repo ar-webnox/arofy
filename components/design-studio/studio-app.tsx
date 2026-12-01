@@ -3,6 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Maximize2, Redo2, RotateCcw, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { defaultDoc, loadFonts, mkLayer, type Doc, type Layer } from "@/lib/design";
 import { PRESETS } from "@/lib/design-presets";
+import { parseProject, projectJson, validateDoc, type Project } from "@/lib/projects";
+import { KEYS, readStore, recordingOn, useStore, writeStore } from "@/lib/store";
+import { copyText, downloadText } from "@/components/tools/ui";
 import { PresetGallery, Panels, type Api } from "./panels";
 import { Stage } from "./stage";
 import { ibtn } from "./ui";
@@ -10,9 +13,24 @@ import { ibtn } from "./ui";
 type H = { past: Doc[]; cur: Doc; future: Doc[] };
 type Img = { el: HTMLImageElement; src: string };
 const rid = () => Math.random().toString(36).slice(2, 9);
+type Seed = { doc: Doc; projectId?: string };
+/** Hand-off from other pages (Workspace, Compare, Style Builder) via sessionStorage. */
+function readSeed(): Seed | null {
+  try {
+    const raw = sessionStorage.getItem("arofy-open"); if (!raw) return null;
+    const s = JSON.parse(raw);
+    if (typeof s.project === "string") { const p = readStore<Project[]>(KEYS.projects, []).find((x) => x.id === s.project); if (p) return { doc: p.doc, projectId: p.auto ? undefined : p.id }; }
+    if (typeof s.presetId === "string") { const pr = PRESETS.find((x) => x.id === s.presetId); if (pr) { const d = pr.doc(); if (typeof s.text === "string" && s.text) d.layers[0] = { ...d.layers[0], text: s.text.slice(0, 5000) }; return { doc: d }; } }
+    if (s.layer && typeof s.layer === "object") { const base = defaultDoc(), d = validateDoc({ ...base, layers: [{ ...base.layers[0], ...s.layer }] }); if (d) return { doc: d }; }
+  } catch {}
+  return null;
+}
+const persist = (d: Doc): Doc => (d.bg.type === "image" ? { ...d, bg: { ...d.bg, type: "solid" } } : d);
 
 export default function StudioApp() {
-  const [h, setH] = useState<H>(() => ({ past: [], cur: defaultDoc(), future: [] }));
+  const seed = useRef<Seed | null | undefined>(undefined);
+  if (seed.current === undefined) seed.current = readSeed();
+  const [h, setH] = useState<H>(() => ({ past: [], cur: seed.current?.doc ?? defaultDoc(), future: [] }));
   const hr = useRef(h), last = useRef({ key: "", t: 0 });
   const apply = useCallback((n: H) => { hr.current = n; setH(n); }, []);
   const doc = h.cur;
@@ -61,6 +79,21 @@ export default function StudioApp() {
     } catch (e) { setStatus("Export failed: " + (e instanceof Error ? e.message : "unknown error")); } finally { setBusy(false); }
   };
 
+  const [projects] = useStore<Project[]>(KEYS.projects, []), [favPresets] = useStore<string[]>(KEYS.favPresets, []), [projectId, setProjectId] = useState<string | null>(() => seed.current?.projectId ?? null);
+  const saveProject = (name: string) => { const nm = name.trim().slice(0, 60) || "Untitled design", id = projectId ?? rid(); writeStore(KEYS.projects, [{ id, name: nm, updated: Date.now(), doc: persist(doc) } as Project, ...readStore<Project[]>(KEYS.projects, []).filter((p) => p.id !== id)].slice(0, 40)); setProjectId(id); setStatus(`Saved project “${nm}”.`); };
+  const loadProject = (id: string) => { const p = projects.find((x) => x.id === id); if (!p) return; update(() => p.doc); setSel(null); setFit(true); setProjectId(p.auto ? null : p.id); setStatus(`Opened “${p.name}”. Undo restores your previous design.`); };
+  const removeProject = (id: string) => { writeStore(KEYS.projects, readStore<Project[]>(KEYS.projects, []).filter((p) => p.id !== id)); if (projectId === id) setProjectId(null); };
+  const exportProject = (id: string) => { const p = projects.find((x) => x.id === id); if (p) downloadText(`${p.name.replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() || "project"}.json`, projectJson(p.name, p.doc), "application/json"); };
+  const importProject = (text: string) => { const r = parseProject(text); if ("error" in r) { setStatus(r.error); return; } const id = rid(); writeStore(KEYS.projects, [{ id, name: r.name, updated: Date.now(), doc: r.doc } as Project, ...readStore<Project[]>(KEYS.projects, [])].slice(0, 40)); update(() => r.doc); setSel(null); setFit(true); setProjectId(id); setStatus(`Imported “${r.name}”.`); };
+  const copySvg = async () => { try { const m = await import("@/lib/design-export"); const ok = await copyText(m.toSvg(doc, img?.el ?? null, img?.src ?? "", transparent)); setStatus(ok ? "SVG markup copied." : "Couldn't copy the SVG. Download it instead."); } catch { setStatus("SVG export failed."); } };
+  const toggleFavPreset = (id: string) => { writeStore(KEYS.favPresets, favPresets.includes(id) ? favPresets.filter((x) => x !== id) : [...favPresets, id]); };
+  useEffect(() => { try { sessionStorage.removeItem("arofy-open"); } catch {} }, []);
+  // autosave: "recently edited designs" (only after the first real edit and only while activity tracking is on)
+  useEffect(() => {
+    if (!h.past.length || !recordingOn()) return;
+    const t = window.setTimeout(() => writeStore(KEYS.projects, [{ id: "draft", name: "Autosaved draft", updated: Date.now(), doc: persist(doc), auto: true } as Project, ...readStore<Project[]>(KEYS.projects, []).filter((p) => p.id !== "draft")].slice(0, 40)), 1500);
+    return () => clearTimeout(t);
+  }, [doc, h.past.length]);
   // fonts → redraw once they are actually loaded
   const fkey = doc.layers.map((l) => `${l.font}${l.weight}${l.italic}`).join("|");
   useEffect(() => { let ok = true; loadFonts(hr.current.cur.layers).then(() => ok && setTick((t) => t + 1)); return () => { ok = false; }; }, [fkey]);
@@ -96,7 +129,7 @@ export default function StudioApp() {
     doc, L, sel, setSel, taRef, update, hasImg: !!img, upload, clearImg: () => { setImg(null); update((d) => ({ ...d, bg: { ...d.bg, type: "solid" } })); },
     edit: (p, key) => patchSel((l) => ({ ...l, ...p }), key),
     sub: (k, p, key) => patchSel((l) => ({ ...l, [k]: { ...l[k], ...p } }), key ? k + key : ""),
-    add, dup, del, move, exp: { fmt, scale, transparent, busy, status, set: (p) => { const q = p as Partial<{ fmt: "png" | "svg"; scale: number; transparent: boolean }>; if (q.fmt) setFmt(q.fmt); if (q.scale) setScale(q.scale); if (q.transparent !== undefined) setTransparent(q.transparent); }, run },
+    add, dup, del, move, copySvg, projects: { list: projects, current: projectId, save: saveProject, load: loadProject, remove: removeProject, exportOne: exportProject, importText: importProject }, exp: { fmt, scale, transparent, busy, status, set: (p) => { const q = p as Partial<{ fmt: "png" | "svg"; scale: number; transparent: boolean }>; if (q.fmt) setFmt(q.fmt); if (q.scale) setScale(q.scale); if (q.transparent !== undefined) setTransparent(q.transparent); }, run },
   };
   return (
     <div>
@@ -122,7 +155,7 @@ export default function StudioApp() {
       <section aria-labelledby="pg-h" className="mt-12">
         <h2 id="pg-h" className="font-display text-3xl font-semibold tracking-tight">Design presets</h2>
         <p className="mb-5 mt-2 max-w-2xl text-muted">Twelve complete starting points. Applying one replaces the canvas (Undo brings your design back) and every property stays editable.</p>
-        <PresetGallery onApply={applyPreset} tick={tick} />
+        <PresetGallery onApply={applyPreset} tick={tick} favs={favPresets} onFav={toggleFavPreset} />
       </section>
     </div>
   );
