@@ -8,7 +8,7 @@ const VARIANTS: [string, Partial<CustomStyle>][] = [["Sparkles", { wrapL: "✧ "
 /** Category generator: each base alphabet plus decorated variations produced by the same engine as the Style Builder. */
 export function StylesTool({ cats, limit, limitLabel }: { cats: string[]; limit?: number; limitLabel?: string }) {
   const [text, setText] = useState(""), dt = useDeferredValue(text), shown = dt || "Your text here";
-  const items = useMemo(() => TEXT_STYLES.filter((s) => cats.includes(s.cat)).flatMap((s) => [{ id: s.id, name: s.name, cat: s.cat, out: applyStyle(s, shown) }, ...VARIANTS.map(([v, o]) => ({ id: `${s.id}+${v}`, name: `${s.name} · ${v}`, cat: s.cat, out: applyCustom(newStyle({ base: s.id, ...o }), shown) }))]), [cats, shown]);
+  const items = useMemo(() => TEXT_STYLES.filter((s) => cats.includes(s.cat)).flatMap((s, i) => [{ id: s.id, name: s.name, cat: s.cat, out: applyStyle(s, shown) }, ...(i < 4 ? VARIANTS : []).map(([v, o]) => ({ id: `${s.id}+${v}`, name: `${s.name} · ${v}`, cat: s.cat, out: applyCustom(newStyle({ base: s.id, ...o }), shown) }))]), [cats, shown]);
   return (
     <div className="space-y-4">
       <div><label htmlFor="st-in" className="mb-1 block text-sm font-medium">Your text</label><textarea id="st-in" value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={5000} placeholder="Type or paste your text…" className={area} /><div className="mt-2 flex flex-wrap items-center justify-between gap-2"><TxtIO text={text} setText={setText} /><span className="text-xs text-muted">{limitLabel ?? ""}</span></div></div>

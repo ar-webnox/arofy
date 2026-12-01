@@ -56,7 +56,7 @@ export function parseStyles(text: string): { styles: CustomStyle[]; skipped: num
 export const exportStyles = (list: CustomStyle[]) => JSON.stringify({ app: "arofy", type: "custom-styles", version: 1, styles: list }, null, 2);
 
 // ---- random generation (used by Discover)
-const BASES = ["double", "sans", "script", "bscript", "bold", "sbold", "italic", "bitalic", "fraktur", "bfraktur", "smallcaps", "bubble", "mono", "full"];
+const BASES = ["double", "sans", "script", "bscript", "bold", "sbold", "italic", "bitalic", "fraktur", "bfraktur", "smallcaps", "bubble", "mono", "full", "sitalic", "sbitalic", "squared", "negcircled", "parenthesized"];
 export function randomStyle(rnd: () => number = Math.random): CustomStyle {
   const p = <T,>(a: readonly T[]) => a[Math.floor(rnd() * a.length)], w = rnd() < 0.7 ? p(WRAPS) : (["", ""] as [string, string]);
   const cs = newStyle({ base: p(BASES), deco: rnd() < 0.3 ? p(["under", "dunder", "over"] as const) : "none", wrapL: w[0], wrapR: w[1], spacing: rnd() < 0.1 ? p(["thin", "dot"] as const) : "none", caseMode: rnd() < 0.1 ? p(["upper", "alt"] as const) : "none" });

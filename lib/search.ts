@@ -1,4 +1,4 @@
-import { CATEGORIES, POPULAR, PRESETS as UPRESETS, STYLES } from "./transforms";
+import { CATEGORIES, GROUPS, POPULAR, PRESETS as UPRESETS, STYLES, groupName } from "./transforms";
 import { PRESETS as DPRESETS } from "./design-presets";
 import { PLATFORMS } from "./social";
 import { TOOLS } from "./text-tools";
@@ -20,7 +20,7 @@ export function buildIndex(): Entry[] {
   ART.forEach((a) => e.push({ id: "art-" + a.id, title: `${a.name} (${a.group})`, cat: "Text Art", hint: "Text Art generator", href: "/text-art", kw: `${a.group} ascii banner box divider` }));
   TOOLS.forEach((t) => e.push({ id: "tool-" + t.id, title: t.name, cat: "Tools", hint: `Text Tools · ${t.group}`, href: `/text-tools#${t.id}`, kw: `${t.desc} ${t.kw}` }));
   PLATFORMS.forEach((p) => { e.push({ id: "plat-" + p.id, title: p.name, cat: "Social templates", hint: p.limitLabel, href: `/social-creator#${p.id}`, kw: `${p.group} ${p.tpls.map((t) => t.name).join(" ")} bio caption post` }); p.tpls.forEach((t) => e.push({ id: `tpl-${p.id}-${t.id}`, title: `${p.name}: ${t.name}`, cat: "Social templates", hint: p.limitLabel, href: `/social-creator#${p.id}`, kw: p.group })); });
-  STYLES.forEach((s) => e.push({ id: "style-" + s.id, title: s.name, cat: s.cat === "symbols" ? "Symbols" : s.cat === "art" ? "Text Art" : "Text styles", hint: s.cat === "symbols" || s.cat === "art" ? "Library" : cn(s.cat), href: `/#cat-${s.cat}`, kw: `${cn(s.cat)} ${POPULAR.includes(s.id) ? "popular" : ""}` }));
+  STYLES.forEach((s) => e.push({ id: "style-" + s.id, title: s.name, cat: s.cat === "symbols" ? "Symbols" : s.cat === "art" ? "Text Art" : "Text styles", hint: s.cat === "symbols" || s.cat === "art" ? "Library" : (s.groups ?? []).map(groupName).join(" · ") || cn(s.cat), href: `/#style-${s.id}`, kw: `${cn(s.cat)} ${(s.groups ?? []).map(groupName).join(" ")} ${s.kw ?? ""} ${POPULAR.includes(s.id) ? "popular" : ""}` }));
   UPRESETS.forEach((p) => e.push({ id: "up-" + p.label, title: p.label, cat: "Presets", hint: "Style preset", href: "/#pre-h", kw: `${cn(p.cat)} preset` }));
   DPRESETS.forEach((p) => e.push({ id: "dp-" + p.id, title: `${p.name} design`, cat: "Presets", hint: "Design Studio preset", href: "/design-studio", kw: "design studio poster graphic preset template" }));
   return e;

@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { applyCustom, describe, exportStyles, parseStyles } from "@/lib/custom-style";
 import { PRESETS } from "@/lib/design-presets";
+import { STYLES } from "@/lib/transforms";
 import { buildBackup, mergeRows, parseBackup } from "@/lib/backup";
 import { projectJson, parseProject, type Project } from "@/lib/projects";
 import { DATA_SETS, KEYS, readStore, recentCats, recentStyles, useCustomStyles, useStore, writeStore, type Activity } from "@/lib/store";
@@ -14,9 +15,9 @@ const H = ({ id, children }: { id: string; children: React.ReactNode }) => <h2 i
 const empty = (t: string) => <p className="rounded-xl border border-dashed border-line p-5 text-sm text-muted">{t}</p>;
 
 export function WorkspaceApp() {
-  const custom = useCustomStyles(), [log, setLog] = useStore<Activity[]>(KEYS.activity, []), [projects, setProjects] = useStore<Project[]>(KEYS.projects, []), [favs, setFavs] = useStore<string[]>(KEYS.favPresets, []);
+  const custom = useCustomStyles(), [log, setLog] = useStore<Activity[]>(KEYS.activity, []), [projects, setProjects] = useStore<Project[]>(KEYS.projects, []), [favs, setFavs] = useStore<string[]>(KEYS.favPresets, []), [favStyles, setFavStyles] = useStore<string[]>(KEYS.favStyles, []);
   const [settings, setSettings] = useStore<{ record?: boolean }>(KEYS.settings, {}), [names] = useStore<unknown[]>(KEYS.usernames, []), [social] = useStore<unknown[]>(KEYS.social, []), [msg, setMsg] = useState(""), [merge, setMerge] = useState(true);
-  const recent = recentStyles(log, 8), cats = recentCats(log), counts: Record<string, number> = { [KEYS.custom]: custom.list.length, [KEYS.activity]: log.length, [KEYS.projects]: projects.length, [KEYS.favPresets]: favs.length, [KEYS.usernames]: names.length, [KEYS.social]: social.length };
+  const recent = recentStyles(log, 8), cats = recentCats(log), counts: Record<string, number> = { [KEYS.custom]: custom.list.length, [KEYS.activity]: log.length, [KEYS.projects]: projects.length, [KEYS.favPresets]: favs.length, [KEYS.favStyles]: favStyles.length, [KEYS.usernames]: names.length, [KEYS.social]: social.length };
   const favDocs = useMemo(() => favs.map((id) => PRESETS.find((p) => p.id === id)).filter((p): p is (typeof PRESETS)[number] => !!p).map((p) => ({ id: p.id, name: p.name, doc: p.doc() })), [favs]);
   const sorted = [...projects].sort((a, b) => b.updated - a.updated);
   const exportAll = () => { downloadText("arofy-backup.json", buildBackup(Object.fromEntries(DATA_SETS.map((d) => [d.key, readStore<unknown[]>(d.key, [])]))), "application/json"); setMsg("Backup downloaded."); };
@@ -31,6 +32,8 @@ export function WorkspaceApp() {
       <p role="status" className="min-h-5 text-sm text-muted">{msg}</p>
       <section aria-labelledby="w-recent" className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><H id="w-recent">Recently used</H><ConfirmBtn label="Clear history" disabled={!log.length} onConfirm={() => { setLog([]); setMsg("History cleared."); }} /></div>
         {recent.length ? <><div className="flex flex-wrap gap-2">{recent.map((r) => <a key={r.sid} href={`/compare?s=${encodeURIComponent(r.sid)}`} className={btn}>{r.name}</a>)}</div>{cats.length > 0 && <div><h3 className="mb-2 text-sm font-medium">Recently used categories</h3><div className="flex flex-wrap gap-2">{cats.map((c) => <a key={c} href={`/#cat-${c}`} className={btn}>{catName(c)}</a>)}</div></div>}</> : empty("Nothing yet. Copy a style or tool result anywhere on AROFY and it shows up here.")}</section>
+      <section aria-labelledby="w-favs" className="space-y-3"><H id="w-favs">Favorite text styles ({favStyles.length})</H>
+        {favStyles.length ? <ul className="flex flex-wrap gap-2">{favStyles.map((id) => STYLES.find((s) => s.id === id)).filter((s): s is NonNullable<typeof s> => !!s).map((s) => <li key={s.id} className="inline-flex"><a href={`/#style-${s.id}`} className={`${btn} rounded-r-none`}>{s.name}</a><button className={`${btn} rounded-l-none border-l-0`} aria-label={`Remove ${s.name} from favorites`} onClick={() => setFavStyles((l) => l.filter((x) => x !== s.id))}>✕</button></li>)}</ul> : empty("Star styles on the homepage to keep them here.")}</section>
       <section aria-labelledby="w-log" className="space-y-3"><H id="w-log">Recent transformations</H>
         {log.length ? <ul className="space-y-2">{log.slice(0, 20).map((a) => <li key={a.id} className={`${card} flex items-start gap-2 !p-3`}><div className="min-w-0 flex-1"><p className="text-xs text-muted">{a.name} · {when(a.t)}</p>{a.input && <p className="truncate text-sm text-muted">{a.input}</p>}<p className="whitespace-pre-wrap break-words">{a.out}</p></div><CopyBtn value={a.out} aria={`Copy ${a.name} result again`} /></li>)}</ul> : empty("Your copied results appear here, newest first (up to 60 are kept).")}</section>
       <section aria-labelledby="w-custom" className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><H id="w-custom">Custom styles ({custom.list.length})</H><span className="flex flex-wrap gap-2"><a href="/style-builder" className={btn}>Open Style Builder</a><button className={btn} disabled={!custom.list.length} onClick={() => downloadText("arofy-styles.json", exportStyles(custom.list), "application/json")}>Export JSON</button><FileBtn label="Import JSON" accept=".json,application/json" onText={(t) => { const r = parseStyles(t); if (r.error) setMsg(r.error); else { custom.addMany(r.styles); setMsg(`Imported ${r.styles.length} style(s).`); } }} /></span></div>

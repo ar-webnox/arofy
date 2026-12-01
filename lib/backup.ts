@@ -21,10 +21,9 @@ export function parseBackup(text: string): { data: Record<string, unknown[]>; co
   const root = j as Row; if (!root || root.app !== "arofy" || root.type !== "backup" || typeof root.data !== "object" || !root.data) return fail("This isn't an AROFY backup file.");
   const out: Record<string, unknown[]> = {}, counts: Record<string, number> = {}; let skipped = 0;
   for (const k of Object.keys(CHECK)) { const src = (root.data as Row)[k]; if (!Array.isArray(src)) continue; const ok = rows(src).map(CHECK[k]).filter(Boolean); skipped += src.length - ok.length; out[k] = ok; counts[k] = ok.length; }
-  if (k_favs(root.data as Row)) { const f = ((root.data as Row)[KEYS.favPresets] as unknown[]).filter((x): x is string => typeof x === "string").map((x) => s(x, 40)).slice(0, 50); out[KEYS.favPresets] = f; counts[KEYS.favPresets] = f.length; }
+  for (const fk of [KEYS.favPresets, KEYS.favStyles]) { const raw = (root.data as Row)[fk]; if (Array.isArray(raw)) { const f = raw.filter((x): x is string => typeof x === "string").map((x) => s(x, 60)).slice(0, 100); out[fk] = f; counts[fk] = f.length; } }
   return Object.keys(out).length ? { data: out, counts, skipped } : fail("No AROFY data found in this file.");
 }
-const k_favs = (d: Row) => Array.isArray(d[KEYS.favPresets]);
 /** Merge imported rows into existing ones, de-duplicating by id (strings de-duplicate by value). */
 export function mergeRows(existing: unknown[], incoming: unknown[], cap = 200): unknown[] {
   const idOf = (x: unknown) => (typeof x === "string" ? x : (x as { id?: string })?.id), seen = new Set(existing.map(idOf));
